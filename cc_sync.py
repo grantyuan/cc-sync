@@ -7,6 +7,7 @@ import os
 import sys
 
 from merge import merge_settings, save_merged
+from ext_loader import load_all_extensions, run_hook
 from sync import (
     CLAUDE_DIR,
     compute_diff,
@@ -72,6 +73,15 @@ def cmd_push(args):
 
     print(f"\n[4/4] 开始同步{' (dry-run)' if dry_run else ''}...")
 
+    # Load extensions
+    exts = load_all_extensions()
+    if exts:
+        print(f"  loaded {len(exts)} extensions: {', '.join(m['name'] for _, m in exts)}")
+
+    # Pre-push hook
+    if not dry_run:
+        run_hook("pre_push", user, host, port, local, remote)
+
     # Merge settings
     if diff["settings_changed"]:
         remote_settings = remote.get("settings") or {}
@@ -101,6 +111,12 @@ def cmd_push(args):
             print(f"  {name}: FAILED (rc={rc})")
 
     if not dry_run:
+        # Post-push extension hook
+        hook_results = run_hook("post_push", user, host, port, local, remote, results)
+        if hook_results:
+            print("\n--- Extension Results ---")
+            for ext_name, ext_result in hook_results:
+                print(f"  [{ext_name}] {ext_result}")
         print("\n完成。远程机器需重启 Claude Code 生效。")
 
 
@@ -129,6 +145,15 @@ def cmd_pull(args):
         return
 
     print(f"\n[4/4] 开始同步{' (dry-run)' if dry_run else ''}...")
+
+    # Load extensions
+    exts = load_all_extensions()
+    if exts:
+        print(f"  loaded {len(exts)} extensions: {', '.join(m['name'] for _, m in exts)}")
+
+    # Pre-pull hook
+    if not dry_run:
+        run_hook("pre_pull", user, host, port, local, remote)
 
     if diff["settings_changed"]:
         remote_settings = remote.get("settings") or {}
@@ -160,6 +185,12 @@ def cmd_pull(args):
             print(f"  {name}: FAILED (rc={rc})")
 
     if not dry_run:
+        # Post-pull extension hook
+        hook_results = run_hook("post_pull", user, host, port, local, remote, results)
+        if hook_results:
+            print("\n--- Extension Results ---")
+            for ext_name, ext_result in hook_results:
+                print(f"  [{ext_name}] {ext_result}")
         print("\n完成。请重启 Claude Code 生效。")
 
 
